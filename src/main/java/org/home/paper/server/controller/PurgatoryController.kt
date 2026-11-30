@@ -1,5 +1,6 @@
 package org.home.paper.server.controller
 
+import jakarta.servlet.http.HttpServletResponse
 import org.home.paper.server.dto.ApproveRequest
 import org.home.paper.server.dto.JobView
 import org.home.paper.server.dto.PageSize
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 
 @RestController
 @RequestMapping("/purgatory")
@@ -76,5 +78,11 @@ class PurgatoryController(
     @ResponseStatus(HttpStatus.CREATED)
     fun uploadFile(@RequestParam("file") file: MultipartFile): JobView {
         return purgatoryService.uploadFile(file)
+    }
+
+    @GetMapping("/stream")
+    fun events(response: HttpServletResponse): SseEmitter {
+        response.setHeader("X-Accel-Buffering", "no")
+        return purgatoryService.register()
     }
 }

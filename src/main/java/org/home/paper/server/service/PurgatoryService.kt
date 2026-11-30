@@ -6,7 +6,7 @@ import org.home.paper.server.model.ArchiveMeta
 import org.home.paper.server.model.PurgatoryItem
 import org.springframework.web.multipart.MultipartFile
 
-interface PurgatoryService {
+interface PurgatoryService : BroadcastingService {
 
     fun insert(meta: ArchiveMeta): PurgatoryItem
 

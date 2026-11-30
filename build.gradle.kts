@@ -54,7 +54,7 @@ dependencies {
     implementation("com.fasterxml.jackson.module:jackson-module-kotlin")
     implementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310")
 
-    implementation("io.github.oshai:kotlin-logging:7.0.3")
+    implementation("io.github.oshai:kotlin-logging:8.0.7")
 
     //Image scaler
     implementation("org.imgscalr:imgscalr-lib:4.2")

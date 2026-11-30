@@ -6,22 +6,20 @@ import org.home.paper.server.dto.JobView
 import org.home.paper.server.exceptions.IllegalStateException
 import org.home.paper.server.exceptions.ObjectNotFoundException
 import org.home.paper.server.extensions.entity
-import org.home.paper.server.model.ArchiveMeta
-import org.home.paper.server.model.Issue
-import org.home.paper.server.model.Job
-import org.home.paper.server.model.PurgatoryItem
-import org.home.paper.server.model.Series
+import org.home.paper.server.model.*
 import org.home.paper.server.repository.IssueRepository
 import org.home.paper.server.repository.JobRepository
 import org.home.paper.server.repository.PurgatoryRepository
 import org.home.paper.server.repository.SeriesRepository
 import org.home.paper.server.service.PurgatoryService
+import org.home.paper.server.service.SSEStreamComponent
+import org.home.paper.server.service.SSEStreamComponent.Channel
 import org.home.paper.server.service.StorageService
 import org.home.paper.server.service.toView
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.web.multipart.MultipartFile
-import java.util.UUID
+import java.util.*
 import kotlin.jvm.optionals.getOrElse
 
 @Service
@@ -30,8 +28,12 @@ class DefaultPurgatoryService(
     private val issueRepository: IssueRepository,
     private val seriesRepository: SeriesRepository,
     private val storageService: StorageService,
-    private val jobRepository: JobRepository
-) : PurgatoryService {
+    private val jobRepository: JobRepository,
+    streamer: SSEStreamComponent
+) : AbstractBroadcastingService<PurgatoryItem>(
+    streamer,
+    Channel.PURGATORY,
+), PurgatoryService {
 
     override fun insert(meta: ArchiveMeta): PurgatoryItem {
         val item = PurgatoryItem(meta = meta)
