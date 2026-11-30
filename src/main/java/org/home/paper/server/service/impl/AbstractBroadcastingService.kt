@@ -24,13 +24,13 @@ abstract class AbstractBroadcastingService<T>(
             return
         }
 
-        state.updateLast(items)
+        state.markSent(items)
         streamer.broadcast(channel, items)
     }
 
     override fun register(): SseEmitter {
         val emitter = streamer.register(channel)
-        broadcastEvents()
+        streamer.send(emitter, channel, getAll())
         return emitter
     }
 

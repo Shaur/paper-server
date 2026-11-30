@@ -32,6 +32,11 @@ class SSEStreamComponent {
         }
     }
 
+    fun <T> send(emitter: SseEmitter, channel: Channel, items: List<T>) {
+        val data = event().name(channel.alias).data(items)
+        runCatching { emitter.send(data) }
+    }
+
     fun ping(channel: Channel) {
         emitters.getValue(channel).forEach { em ->
             runCatching { em.send(event().comment("ping")) }

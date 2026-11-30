@@ -1,10 +1,10 @@
 package org.home.paper.server.service.model
 
 data class EventStreamState<T>(
-    var lastSentItems: List<T> = listOf(),
+    var lastSentItems: List<T>? = null,
     var quietTicks: Int = 0
 ) {
-    fun updateLast(items: List<T>) {
+    fun markSent(items: List<T>) {
         this.lastSentItems = items
         this.quietTicks = 0
     }
