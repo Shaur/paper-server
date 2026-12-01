@@ -53,6 +53,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: paper-service-config
+            - secretRef:
+                name: paper-service-jwt
           startupProbe:
             {{- toYaml .Values.startupProbe | nindent 12 }}
           livenessProbe:
