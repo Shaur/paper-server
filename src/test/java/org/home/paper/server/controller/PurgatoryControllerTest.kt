@@ -2,6 +2,7 @@ package org.home.paper.server.controller
 
 import org.assertj.core.api.Assertions.assertThat
 import org.home.paper.server.Application
+import org.home.paper.server.dto.CreateMetaRequest
 import org.home.paper.server.dto.JobView
 import org.home.paper.server.model.ArchiveMeta
 import org.home.paper.server.model.JobStatus
@@ -125,6 +126,15 @@ class PurgatoryControllerTest @Autowired constructor(
         fun getFileNames(): List<String> {
             return listOf("comics.cbz", "../../evil.cbz")
         }
+
+        @JvmStatic
+        fun getEmptyMeta(): List<CreateMetaRequest> {
+            return listOf(
+                CreateMetaRequest("", ""),
+                CreateMetaRequest("Batman", ""),
+                CreateMetaRequest("", "57"),
+            )
+        }
     }
 
     @Test
@@ -163,6 +173,41 @@ class PurgatoryControllerTest @Autowired constructor(
             .body(body)
             .exchange()
             .expectStatus().isBadRequest
+    }
+
+    @Test
+    fun `save meta`() {
+        createAdmin()
+        val token = generateToken()
+
+        restClient.post()
+            .uri("/purgatory/meta")
+            .headers { h -> h.setBearerAuth(token) }
+            .body(CreateMetaRequest("Batman", "57"))
+            .exchangeSuccessfully()
+
+        val item = purgatoryRepository.getAll().firstOrNull()
+        assertThat(item).isNotNull
+
+        assertThat(item?.meta?.seriesName).isEqualTo("Batman")
+        assertThat(item?.meta?.number).isEqualTo("57")
+    }
+
+    @ParameterizedTest
+    @MethodSource("getEmptyMeta")
+    fun `save meta without parameters`(request: CreateMetaRequest) {
+        createAdmin()
+        val token = generateToken()
+
+        restClient.post()
+            .uri("/purgatory/meta")
+            .headers { h -> h.setBearerAuth(token) }
+            .body(request)
+            .exchange()
+            .expectStatus().isBadRequest
+
+        val item = purgatoryRepository.getAll().firstOrNull()
+        assertThat(item).isNull()
     }
 
 }

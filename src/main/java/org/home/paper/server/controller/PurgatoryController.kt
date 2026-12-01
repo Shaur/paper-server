@@ -1,9 +1,12 @@
 package org.home.paper.server.controller
 
 import jakarta.servlet.http.HttpServletResponse
+import jakarta.validation.Valid
 import org.home.paper.server.dto.ApproveRequest
+import org.home.paper.server.dto.CreateMetaRequest
 import org.home.paper.server.dto.JobView
 import org.home.paper.server.dto.PageSize
+import org.home.paper.server.model.ArchiveMeta
 import org.home.paper.server.model.PurgatoryItem
 import org.home.paper.server.service.PurgatoryService
 import org.home.paper.server.service.StorageService
@@ -84,5 +87,10 @@ class PurgatoryController(
     fun events(response: HttpServletResponse): SseEmitter {
         response.setHeader("X-Accel-Buffering", "no")
         return purgatoryService.register()
+    }
+
+    @PostMapping("/meta")
+    fun saveMeta(@Valid @RequestBody body: CreateMetaRequest): PurgatoryItem {
+        return purgatoryService.insert(ArchiveMeta(body.title, body.number))
     }
 }
