@@ -3,9 +3,13 @@ package org.home.paper.server.service
 import org.home.paper.server.dto.DiskStatsView
 import org.home.paper.server.dto.PageSize
 import org.home.paper.server.exceptions.FileNotFoundException
+import org.home.paper.server.exceptions.ResizeTimeoutException
 import org.imgscalr.Scalr
 import java.io.File
 import java.io.InputStream
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
 
 interface StorageService {
@@ -30,6 +34,34 @@ interface StorageService {
     ) {
         companion object {
             private val COMPARATOR = compareBy<File> { it.nameWithoutExtension.length }.then(naturalOrder())
+        }
+
+        private val pool = Executors.newFixedThreadPool(5)
+
+        private fun resize(originalImg: File, size: PageSize, cacheDir: File): Callable<File> {
+            return Callable<File> {
+                val scaledFile = cacheDir.listFiles()
+                    ?.firstOrNull { it.name == originalImg.name }
+
+                if (scaledFile != null) {
+                    return@Callable scaledFile
+                }
+
+                //If a format unsupported, return the full image. Not the best solution, but better than nothing
+                val inputImage = ImageIO.read(originalImg) ?: return@Callable originalImg
+
+                val resizedImage = Scalr.resize(
+                    inputImage,
+                    Scalr.Method.QUALITY,
+                    inputImage.width / size.scale,
+                    inputImage.height / size.scale
+                )
+
+                val newScaledFile = cacheDir.resolve(originalImg.name)
+                ImageIO.write(resizedImage, "jpg", newScaledFile)
+
+                return@Callable newScaledFile
+            }
         }
 
         operator fun get(id: Long, number: Int, size: PageSize): File {
@@ -59,20 +91,9 @@ interface StorageService {
                 return scaledFile
             }
 
-            //If a format unsupported, return the full image. Not the best solution, but better than nothing
-            val inputImage = ImageIO.read(originalImg) ?: return originalImg
-
-            val resizedImage = Scalr.resize(
-                inputImage,
-                Scalr.Method.QUALITY,
-                inputImage.width / size.scale,
-                inputImage.height / size.scale
-            )
-
-            val newScaledFile = issueCacheDir.resolve(originalImg.name)
-            ImageIO.write(resizedImage, "jpg", newScaledFile)
-
-            return newScaledFile
+            val future = pool.submit(resize(originalImg, size, issueCacheDir))
+            return runCatching { future.get(10, TimeUnit.SECONDS) }
+                .getOrElse { throw ResizeTimeoutException(it) }
         }
 
         fun deleteFile(id: Long, number: Int) {
