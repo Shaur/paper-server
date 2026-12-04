@@ -1,9 +1,12 @@
 package org.home.paper.server.service.impl
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import org.home.paper.server.dto.SeriesAutocompletionView
 import org.home.paper.server.dto.SeriesCatalogItemView
+import org.home.paper.server.dto.SeriesCatalogueBatch
 import org.home.paper.server.dto.SeriesFilter
 import org.home.paper.server.dto.SeriesUpdateRequest
+import org.home.paper.server.exceptions.IllegalStateException
 import org.home.paper.server.exceptions.ObjectNotFoundException
 import org.home.paper.server.extensions.entity
 import org.home.paper.server.extensions.title
@@ -15,11 +18,13 @@ import org.home.paper.server.repository.IssueRepository
 import org.home.paper.server.repository.SeriesFilteringRepository
 import org.home.paper.server.repository.SeriesRepository
 import org.home.paper.server.repository.SeriesSubscriptionRepository
+import org.home.paper.server.repository.model.OffsetKey
 import org.home.paper.server.service.SeriesService
 import org.springframework.data.domain.PageRequest
 import org.springframework.security.core.context.SecurityContextHolder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import kotlin.io.encoding.Base64
 
 @Service
 class DefaultSeriesService(
@@ -28,6 +33,10 @@ class DefaultSeriesService(
     private val issueRepository: IssueRepository,
     private val subscriptionRepository: SeriesSubscriptionRepository
 ) : SeriesService {
+
+    companion object {
+        private val MAPPER = jacksonObjectMapper()
+    }
 
     override fun findForAutocompletion(
         titlePart: String?,
@@ -60,6 +69,32 @@ class DefaultSeriesService(
     ): List<SeriesCatalogItemView> {
         return filteredSeriesRepository.findByFilter(filter, limit, pageNumber)
             .map(::converter)
+    }
+
+    override fun findByFilter(
+        cursor: String?,
+        limit: Int
+    ): SeriesCatalogueBatch {
+        val modelOffsetKey = cursor?.let {
+            runCatching {
+                MAPPER.readValue(Base64.UrlSafe.decode(it), OffsetKey::class.java)
+            }
+                .getOrElse { throw IllegalStateException("Wrong offset format") }
+        }
+
+        val items = filteredSeriesRepository.findByFilter(limit, modelOffsetKey)
+
+        return SeriesCatalogueBatch(
+            items = items.map(::converter),
+            next = items.lastOrNull()?.let {
+                if (items.size < limit) {
+                    return@let null
+                }
+
+                val json = MAPPER.writeValueAsString(OffsetKey(it.id, it.title))
+                Base64.UrlSafe.encode(json.toByteArray())
+            }
+        )
     }
 
     override fun subscribe(seriesId: Long) {

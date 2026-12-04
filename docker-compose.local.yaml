@@ -1,6 +1,6 @@
 services:
   paper-postgres:
-    image: postgres:16.4-alpine
+    image: postgres:18-alpine
     container_name: paper-postgres
     environment:
       POSTGRES_PASSWORD: example
@@ -9,6 +9,8 @@ services:
       - "5432:5432"
     networks:
       - paper
+    volumes:
+      - "paper_pgdata:/var/lib/postgresql"
   paper-server:
     image: warehouse.webhop.me/paper-service:latest
     container_name: paper-server
@@ -57,4 +59,5 @@ networks:
 
 volumes:
   paper_storage:
+  paper_pgdata:
 

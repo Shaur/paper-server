@@ -2,6 +2,7 @@ package org.home.paper.server.controller
 
 import org.home.paper.server.dto.SeriesAutocompletionView
 import org.home.paper.server.dto.SeriesCatalogItemView
+import org.home.paper.server.dto.SeriesCatalogueBatch
 import org.home.paper.server.dto.SeriesFilter
 import org.home.paper.server.dto.SeriesMergeRequest
 import org.home.paper.server.dto.SeriesSplitRequest
@@ -37,6 +38,14 @@ class SeriesPublicController(
         )
 
         return seriesService.findByFilter(filter, limit, offset)
+    }
+
+    @GetMapping("/catalogue")
+    fun find(
+        @RequestParam("cursor", required = false) cursor: String? = null,
+        @RequestParam("limit", required = false) limit: Int = 20,
+    ): SeriesCatalogueBatch {
+        return seriesService.findByFilter(cursor, limit)
     }
 
     @GetMapping("/{id}")

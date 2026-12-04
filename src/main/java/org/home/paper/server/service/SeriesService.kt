@@ -2,6 +2,7 @@ package org.home.paper.server.service
 
 import org.home.paper.server.dto.SeriesAutocompletionView
 import org.home.paper.server.dto.SeriesCatalogItemView
+import org.home.paper.server.dto.SeriesCatalogueBatch
 import org.home.paper.server.dto.SeriesFilter
 import org.home.paper.server.dto.SeriesUpdateRequest
 
@@ -12,6 +13,8 @@ interface SeriesService {
     fun find(limit: Int, pageNumber: Int): List<SeriesCatalogItemView>
 
     fun findByFilter(filter: SeriesFilter, limit: Int, pageNumber: Int): List<SeriesCatalogItemView>
+
+    fun findByFilter(cursor: String?, limit: Int): SeriesCatalogueBatch
 
     fun subscribe(seriesId: Long)
 

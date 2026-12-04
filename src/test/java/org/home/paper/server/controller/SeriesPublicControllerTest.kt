@@ -1,10 +1,13 @@
 package org.home.paper.server.controller
 
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.home.paper.server.Application
+import org.home.paper.server.Dummies.unsavedIssue
 import org.home.paper.server.Dummies.unsavedSeries
 import org.home.paper.server.dto.SeriesCatalogItemView
+import org.home.paper.server.dto.SeriesCatalogueBatch
 import org.home.paper.server.dto.SeriesMergeRequest
 import org.home.paper.server.dto.SeriesSplitRequest
 import org.home.paper.server.model.Issue
@@ -14,6 +17,7 @@ import org.home.paper.server.repository.IssueRepository
 import org.home.paper.server.repository.SeriesRepository
 import org.home.paper.server.repository.SeriesSubscriptionRepository
 import org.home.paper.server.repository.UserRepository
+import org.home.paper.server.repository.model.OffsetKey
 import org.home.paper.server.service.JwtService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
@@ -24,6 +28,7 @@ import org.springframework.test.web.servlet.client.RestTestClient
 import org.springframework.test.web.servlet.client.expectBody
 import org.springframework.transaction.support.TransactionTemplate
 import java.util.*
+import kotlin.io.encoding.Base64
 
 @SpringBootTest(
     classes = [Application::class],
@@ -40,6 +45,8 @@ class SeriesPublicControllerTest @Autowired constructor(
     private val entityManager: EntityManager,
     private val transactionTemplate: TransactionTemplate
 ) : AbstractControllerTest(userRepository, jwtService) {
+
+    private val mapper = jacksonObjectMapper()
 
     @AfterEach
     fun afterEach() {
@@ -164,6 +171,145 @@ class SeriesPublicControllerTest @Autowired constructor(
 
         emptyResponse.expectBody<List<SeriesCatalogItemView>>()
             .value { values -> assertThat(values).isEmpty() }
+    }
+
+    @Test
+    fun `catalogue pagination`() {
+        createUser()
+
+        listOf("Amazing Spider-Man", "Batman", "Bloodshot", "Absolute Superman")
+            .map { title ->
+                val series = seriesRepository.save(unsavedSeries.copy(title = title))
+                issueRepository.save(unsavedIssue(seriesId = series.id!!).copy(number = "1"))
+                series
+            }
+            .sortedBy { it.title }
+
+        restClient.get()
+            .uri("/series/catalogue?limit=1")
+            .headers { headers -> headers.setBearerAuth(generateToken()) }
+            .exchangeSuccessfully()
+            .expectBody<SeriesCatalogueBatch>()
+            .value { value ->
+                assertThat(value).isNotNull
+
+                assertThat(value?.items?.size).isEqualTo(1)
+                val item = value!!.items.first()
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                assertThat(item.title).isEqualTo("Absolute Superman ($year)")
+                checkNextKey(value.next, item.id, "Absolute Superman")
+            }
+    }
+
+    @Test
+    fun `catalogue pagination second page`() {
+        createUser()
+
+        val savedSeries = listOf("Amazing Spider-Man", "Batman", "Bloodshot", "Absolute Superman")
+            .map { title ->
+                val series = seriesRepository.save(unsavedSeries.copy(title = title))
+                issueRepository.save(unsavedIssue(seriesId = series.id!!).copy(number = "1"))
+                series
+            }
+            .sortedBy { it.title }
+
+        val json = mapper.writeValueAsString(OffsetKey(savedSeries[0].id!!, savedSeries[0].title))
+        val nextKey = Base64.UrlSafe.encode(json.toByteArray())
+
+        restClient.get()
+            .uri("/series/catalogue?limit=1&cursor=$nextKey")
+            .headers { headers -> headers.setBearerAuth(generateToken()) }
+            .exchangeSuccessfully()
+            .expectBody<SeriesCatalogueBatch>()
+            .value { value ->
+                assertThat(value).isNotNull
+
+                assertThat(value?.items?.size).isEqualTo(1)
+                val item = value!!.items.first()
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                assertThat(item.title).isEqualTo("Amazing Spider-Man ($year)")
+                checkNextKey(value.next, item.id, "Amazing Spider-Man")
+            }
+    }
+
+    @Test
+    fun `catalogue pagination last page`() {
+        createUser()
+
+        val savedSeries = listOf("Amazing Spider-Man", "Batman", "Bloodshot", "Absolute Superman")
+            .map { title ->
+                val series = seriesRepository.save(unsavedSeries.copy(title = title))
+                issueRepository.save(unsavedIssue(seriesId = series.id!!).copy(number = "1"))
+                series
+            }
+            .sortedBy { it.title }
+
+        val json = mapper.writeValueAsString(OffsetKey(savedSeries[2].id!!, savedSeries[2].title))
+        val nextKey = Base64.UrlSafe.encode(json.toByteArray())
+
+        restClient.get()
+            .uri("/series/catalogue?limit=2&cursor=$nextKey")
+            .headers { headers -> headers.setBearerAuth(generateToken()) }
+            .exchangeSuccessfully()
+            .expectBody<SeriesCatalogueBatch>()
+            .value { value ->
+                assertThat(value).isNotNull
+
+                assertThat(value?.items?.size).isEqualTo(1)
+                val item = value!!.items.first()
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                assertThat(item.title).isEqualTo("Bloodshot ($year)")
+                assertThat(value.next).isNull()
+            }
+    }
+
+    @Test
+    fun `catalog pagination with same named series`() {
+        createUser()
+
+        val savedSeries = listOf("Batman", "Batman")
+            .map { title ->
+                val series = seriesRepository.save(unsavedSeries.copy(title = title))
+                val issue = unsavedIssue(seriesId = series.id!!).copy(number = "1")
+
+                issueRepository.save(issue)
+                series
+            }
+
+        val json = mapper.writeValueAsString(OffsetKey(savedSeries[0].id!!, savedSeries[0].title))
+        val nextKey = Base64.UrlSafe.encode(json.toByteArray())
+
+        restClient.get()
+            .uri("/series/catalogue?limit=1&cursor=$nextKey")
+            .headers { headers -> headers.setBearerAuth(generateToken()) }
+            .exchangeSuccessfully()
+            .expectBody<SeriesCatalogueBatch>()
+            .value { value ->
+                assertThat(value).isNotNull
+
+                assertThat(value?.items?.size).isEqualTo(1)
+                val item = value!!.items.first()
+
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                assertThat(item.title).isEqualTo("Batman ($year)")
+                checkNextKey(value.next, savedSeries[1].id!!, "Batman")
+            }
+    }
+
+    @Test
+    fun `catalogue pagination with bad next key`() {
+        createUser()
+
+        restClient.get()
+            .uri("/series/catalogue?limit=1&cursor=garbage")
+            .headers { headers -> headers.setBearerAuth(generateToken()) }
+            .exchange()
+            .expectStatus().isBadRequest
+    }
+
+    private fun checkNextKey(key: String?, id: Long, title: String) {
+        val json = mapper.writeValueAsString(OffsetKey(id, title))
+        assertThat(key).isEqualTo(Base64.UrlSafe.encode(json.toByteArray()))
     }
 
     @Test
