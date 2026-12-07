@@ -27,4 +27,6 @@ interface SeriesService {
     fun update(id: Long, update: SeriesUpdateRequest)
 
     fun split(oldSeriesId: Long, issuesIds: List<Long>)
+
+    fun getNew(cursor: String?, limit: Int): SeriesCatalogueBatch
 }

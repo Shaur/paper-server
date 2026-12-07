@@ -9,4 +9,6 @@ interface SeriesFilteringRepository {
     fun findByFilter(filter: SeriesFilter, limit: Int, pageNumber: Int): List<FilteredSeriesCatalogItemProjection>
 
     fun findByFilter(limit: Int, offsetKey: OffsetKey?): List<FilteredSeriesCatalogItemProjection>
+
+    fun getNew(limit: Int, offsetKey: OffsetKey?): List<FilteredSeriesCatalogItemProjection>
 }

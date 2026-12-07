@@ -97,6 +97,29 @@ class DefaultSeriesService(
         )
     }
 
+
+    override fun getNew(cursor: String?, limit: Int): SeriesCatalogueBatch {
+        val modelOffsetKey = cursor?.let {
+            runCatching {
+                MAPPER.readValue(Base64.UrlSafe.decode(it), OffsetKey::class.java)
+            }
+                .getOrElse { throw IllegalStateException("Wrong offset format") }
+        }
+
+        val items = filteredSeriesRepository.getNew(limit, modelOffsetKey)
+        return SeriesCatalogueBatch(
+            items = items.map(::converter),
+            next = items.lastOrNull()?.let {
+                if (items.size < limit) {
+                    return@let null
+                }
+
+                val json = MAPPER.writeValueAsString(OffsetKey(it.id, it.title))
+                Base64.UrlSafe.encode(json.toByteArray())
+            }
+        )
+    }
+
     override fun subscribe(seriesId: Long) {
         val user = SecurityContextHolder.getContext().entity()
         subscriptionRepository.save(SeriesSubscription(user.id, seriesId))

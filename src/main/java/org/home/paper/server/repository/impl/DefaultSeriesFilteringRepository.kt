@@ -102,4 +102,47 @@ class DefaultSeriesFilteringRepository(
 
         return typedQuery.resultList as List<FilteredSeriesCatalogItemProjection>
     }
+
+    override fun getNew(
+        limit: Int,
+        offsetKey: OffsetKey?
+    ): List<FilteredSeriesCatalogItemProjection> {
+        val userId = SecurityContextHolder.getContext().entity().id
+
+        val condition = offsetKey?.let { " and (s.title, s.id) > (:lastSeriesTitle, :lastSeriesId)" } ?: ""
+
+        val sql = """
+            select
+                s.id as id,
+                s.title as title,
+                s.publisher as publisher,
+                min(EXTRACT(YEAR FROM i.publication_date)) as minYear,
+                max(EXTRACT(YEAR FROM i.publication_date)) as maxYear,
+                min(i.id) as minIssueId,
+                max(i.id) as maxIssueId,
+                count(i.id) as issuesCount,
+                exists (select 1 from series_subscription ss where ss.series_id = s.id and ss.user_id = :userId) as subscribed,
+                count(case when rp.current_page + 1 = i.pages_count then 1 end) as completedIssuesCount,
+                s.is_ended as isEnded
+            from issue i
+                     left join series s on i.series_id = s.id
+                     left join reading_progress rp on (rp.issue_id = i.id and rp.user_id = :userId)
+            where (publication_date::date >= date_trunc('week', now() - interval '2 days') + interval '2 days')
+            %s
+            group by s.id, s.title
+            order by s.title, s.id
+        """.trimIndent()
+
+        val completedQuery = sql.format(condition)
+        val typedQuery = em.createNativeQuery(completedQuery, FilteredSeriesCatalogItemProjection::class.java)
+            .setParameter("userId", userId)
+            .setMaxResults(limit)
+
+        offsetKey?.let {
+            typedQuery.setParameter("lastSeriesId", offsetKey.id)
+                .setParameter("lastSeriesTitle", offsetKey.title)
+        }
+
+        return typedQuery.resultList as List<FilteredSeriesCatalogItemProjection>
+    }
 }

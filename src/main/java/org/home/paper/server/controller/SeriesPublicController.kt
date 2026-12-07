@@ -48,6 +48,14 @@ class SeriesPublicController(
         return seriesService.findByFilter(cursor, limit)
     }
 
+    @GetMapping("/new")
+    fun getNew(
+        @RequestParam("cursor", required = false) cursor: String? = null,
+        @RequestParam("limit", required = false) limit: Int = 20,
+    ): SeriesCatalogueBatch {
+        return seriesService.getNew(cursor, limit)
+    }
+
     @GetMapping("/{id}")
     fun get(@PathVariable id: Long): SeriesCatalogItemView {
         return seriesService.get(id)

@@ -307,6 +307,51 @@ class SeriesPublicControllerTest @Autowired constructor(
             .expectStatus().isBadRequest
     }
 
+    @Test
+    fun `new comics releases`() {
+        createUser()
+
+        listOf("Amazing Spider-Man", "Batman", "Bloodshot", "Absolute Superman")
+            .forEachIndexed { index, title ->
+                val publicationDateMillis = System.currentTimeMillis() - index * 8 * 24 * 60 * 60 * 1000
+
+                val series = seriesRepository.save(unsavedSeries.copy(title = title))
+                val unsavedIssue = unsavedIssue(seriesId = series.id!!)
+                    .copy(
+                        number = "1",
+                        publicationDate = Date(publicationDateMillis)
+                    )
+                issueRepository.save(unsavedIssue)
+
+                if (index == 0) {
+                    issueRepository.save(
+                        unsavedIssue(seriesId = series.id!!)
+                            .copy(
+                                number = "2",
+                                publicationDate = Date(publicationDateMillis)
+                            )
+                    )
+                }
+            }
+
+        restClient.get()
+            .uri("/series/new")
+            .headers { headers -> headers.setBearerAuth(generateToken()) }
+            .exchangeSuccessfully()
+            .expectBody<SeriesCatalogueBatch>()
+            .value { value ->
+                assertThat(value).isNotNull
+
+                assertThat(value?.items?.size).isEqualTo(1)
+                val item = value!!.items.first()
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                assertThat(item.title).isEqualTo("Amazing Spider-Man ($year)")
+                assertThat(item.issuesCount).isEqualTo(2)
+                assertThat(value.next).isNull()
+            }
+
+    }
+
     private fun checkNextKey(key: String?, id: Long, title: String) {
         val json = mapper.writeValueAsString(OffsetKey(id, title))
         assertThat(key).isEqualTo(Base64.UrlSafe.encode(json.toByteArray()))
