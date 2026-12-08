@@ -56,6 +56,14 @@ class SeriesPublicController(
         return seriesService.getNew(cursor, limit)
     }
 
+    @GetMapping("/subscribed")
+    fun getSubscribed(
+        @RequestParam("cursor", required = false) cursor: String? = null,
+        @RequestParam("limit", required = false) limit: Int = 20,
+    ): SeriesCatalogueBatch {
+        return seriesService.getSubscribed(cursor, limit)
+    }
+
     @GetMapping("/{id}")
     fun get(@PathVariable id: Long): SeriesCatalogItemView {
         return seriesService.get(id)

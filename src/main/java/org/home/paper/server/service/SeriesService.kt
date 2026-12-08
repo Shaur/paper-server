@@ -29,4 +29,6 @@ interface SeriesService {
     fun split(oldSeriesId: Long, issuesIds: List<Long>)
 
     fun getNew(cursor: String?, limit: Int): SeriesCatalogueBatch
+
+    fun getSubscribed(cursor: String?, limit: Int): SeriesCatalogueBatch
 }

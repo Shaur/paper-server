@@ -126,19 +126,25 @@ class SeriesPublicControllerTest @Autowired constructor(
         val series = seriesRepository.save(Series(null, "test", "someone"))
         subscriptionRepository.save(SeriesSubscription(getUser().id, series.id!!))
 
+        seriesRepository.save(unsavedSeries.copy(title = "another title"))
+
         val response = restClient.get()
-            .uri("/series")
+            .uri("/series/subscribed")
             .headers { headers -> headers.addAll(authHeaders()) }
             .exchangeSuccessfully()
 
-        response.expectBody<List<SeriesCatalogItemView>>()
-            .value { values ->
-                assertThat(values).isNotEmpty
+        response.expectBody<SeriesCatalogueBatch>()
+            .value { value ->
+                assertThat(value).isNotNull
 
-                val seriesDescription = values?.first()
-                assertThat(seriesDescription?.id).isEqualTo(series.id)
-                assertThat(seriesDescription?.title).isEqualTo(series.title)
-                assertThat(seriesDescription?.subscribed).isEqualTo(true)
+                assertThat(value?.next).isNull()
+
+                assertThat(value?.items).hasSize(1)
+
+                val actualSeries = value?.items?.first()
+                assertThat(actualSeries?.id).isEqualTo(series.id)
+                assertThat(actualSeries?.title).isEqualTo(series.title)
+                assertThat(actualSeries?.subscribed).isEqualTo(true)
             }
     }
 

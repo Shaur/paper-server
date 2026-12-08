@@ -11,4 +11,6 @@ interface SeriesFilteringRepository {
     fun findByFilter(limit: Int, offsetKey: OffsetKey?): List<FilteredSeriesCatalogItemProjection>
 
     fun getNew(limit: Int, offsetKey: OffsetKey?): List<FilteredSeriesCatalogItemProjection>
+
+    fun getSubscribed(limit: Int, offsetKey: OffsetKey?): List<FilteredSeriesCatalogItemProjection>
 }

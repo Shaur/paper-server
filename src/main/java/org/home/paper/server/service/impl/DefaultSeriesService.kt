@@ -75,30 +75,18 @@ class DefaultSeriesService(
         cursor: String?,
         limit: Int
     ): SeriesCatalogueBatch {
-        val modelOffsetKey = cursor?.let {
-            runCatching {
-                MAPPER.readValue(Base64.UrlSafe.decode(it), OffsetKey::class.java)
-            }
-                .getOrElse { throw IllegalStateException("Wrong offset format") }
-        }
-
-        val items = filteredSeriesRepository.findByFilter(limit, modelOffsetKey)
-
-        return SeriesCatalogueBatch(
-            items = items.map(::converter),
-            next = items.lastOrNull()?.let {
-                if (items.size < limit) {
-                    return@let null
-                }
-
-                val json = MAPPER.writeValueAsString(OffsetKey(it.id, it.title))
-                Base64.UrlSafe.encode(json.toByteArray())
-            }
-        )
+        return wrap(limit, cursor, filteredSeriesRepository::findByFilter)
     }
 
-
     override fun getNew(cursor: String?, limit: Int): SeriesCatalogueBatch {
+        return wrap(limit, cursor, filteredSeriesRepository::getNew)
+    }
+
+    override fun getSubscribed(cursor: String?, limit: Int): SeriesCatalogueBatch {
+        return wrap(limit, cursor, filteredSeriesRepository::getSubscribed)
+    }
+
+    private fun wrap(limit: Int, cursor: String?, source: (limit: Int, offsetKey: OffsetKey?) -> List<FilteredSeriesCatalogItemProjection>): SeriesCatalogueBatch {
         val modelOffsetKey = cursor?.let {
             runCatching {
                 MAPPER.readValue(Base64.UrlSafe.decode(it), OffsetKey::class.java)
@@ -106,7 +94,7 @@ class DefaultSeriesService(
                 .getOrElse { throw IllegalStateException("Wrong offset format") }
         }
 
-        val items = filteredSeriesRepository.getNew(limit, modelOffsetKey)
+        val items = source(limit, modelOffsetKey)
         return SeriesCatalogueBatch(
             items = items.map(::converter),
             next = items.lastOrNull()?.let {
