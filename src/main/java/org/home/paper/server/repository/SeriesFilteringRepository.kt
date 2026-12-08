@@ -12,5 +12,5 @@ interface SeriesFilteringRepository {
 
     fun getNew(limit: Int, offsetKey: OffsetKey?): List<FilteredSeriesCatalogItemProjection>
 
-    fun getSubscribed(limit: Int, offsetKey: OffsetKey?): List<FilteredSeriesCatalogItemProjection>
+    fun getSubscribed(limit: Int, offsetKey: OffsetKey?, unreadOnly: Boolean): List<FilteredSeriesCatalogItemProjection>
 }

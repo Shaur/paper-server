@@ -148,11 +148,13 @@ class DefaultSeriesFilteringRepository(
 
     override fun getSubscribed(
         limit: Int,
-        offsetKey: OffsetKey?
+        offsetKey: OffsetKey?,
+        unreadOnly: Boolean
     ): List<FilteredSeriesCatalogItemProjection> {
         val userId = SecurityContextHolder.getContext().entity().id
 
-        val condition = offsetKey?.let { " and (s.title, s.id) > (:lastSeriesTitle, :lastSeriesId)" } ?: ""
+        val offsetCondition = offsetKey?.let { " and (s.title, s.id) > (:lastSeriesTitle, :lastSeriesId)" } ?: ""
+        val havingCondition = if (unreadOnly) " having count(case when rp.current_page + 1 = i.pages_count then 1 end) < count(i.id)" else ""
 
         val sql = """
             select
@@ -173,10 +175,11 @@ class DefaultSeriesFilteringRepository(
                      left join reading_progress rp on (rp.issue_id = i.id and rp.user_id = :userId)
             where (ss.user_id = :userId) %s
             group by s.id, s.title
+            %s
             order by s.title, s.id
         """.trimIndent()
 
-        val completedQuery = sql.format(condition)
+        val completedQuery = sql.format(offsetCondition, havingCondition)
         val typedQuery = em.createNativeQuery(completedQuery, FilteredSeriesCatalogItemProjection::class.java)
             .setParameter("userId", userId)
             .setMaxResults(limit)

@@ -82,8 +82,10 @@ class DefaultSeriesService(
         return wrap(limit, cursor, filteredSeriesRepository::getNew)
     }
 
-    override fun getSubscribed(cursor: String?, limit: Int): SeriesCatalogueBatch {
-        return wrap(limit, cursor, filteredSeriesRepository::getSubscribed)
+    override fun getSubscribed(cursor: String?, limit: Int, unreadOnly: Boolean): SeriesCatalogueBatch {
+        return wrap(limit, cursor) { limit, offsetKey ->
+            filteredSeriesRepository.getSubscribed(limit, offsetKey, unreadOnly)
+        }
     }
 
     private fun wrap(limit: Int, cursor: String?, source: (limit: Int, offsetKey: OffsetKey?) -> List<FilteredSeriesCatalogItemProjection>): SeriesCatalogueBatch {

@@ -11,9 +11,11 @@ import org.home.paper.server.dto.SeriesCatalogueBatch
 import org.home.paper.server.dto.SeriesMergeRequest
 import org.home.paper.server.dto.SeriesSplitRequest
 import org.home.paper.server.model.Issue
+import org.home.paper.server.model.ReadingProgress
 import org.home.paper.server.model.Series
 import org.home.paper.server.model.SeriesSubscription
 import org.home.paper.server.repository.IssueRepository
+import org.home.paper.server.repository.ReadingProgressRepository
 import org.home.paper.server.repository.SeriesRepository
 import org.home.paper.server.repository.SeriesSubscriptionRepository
 import org.home.paper.server.repository.UserRepository
@@ -43,7 +45,8 @@ class SeriesPublicControllerTest @Autowired constructor(
     private val issueRepository: IssueRepository,
     private val subscriptionRepository: SeriesSubscriptionRepository,
     private val entityManager: EntityManager,
-    private val transactionTemplate: TransactionTemplate
+    private val transactionTemplate: TransactionTemplate,
+    private val readingProgressRepository: ReadingProgressRepository
 ) : AbstractControllerTest(userRepository, jwtService) {
 
     private val mapper = jacksonObjectMapper()
@@ -145,6 +148,61 @@ class SeriesPublicControllerTest @Autowired constructor(
                 assertThat(actualSeries?.id).isEqualTo(series.id)
                 assertThat(actualSeries?.title).isEqualTo(series.title)
                 assertThat(actualSeries?.subscribed).isEqualTo(true)
+            }
+    }
+
+    @Test
+    fun `find subscribed unread series`() {
+        createUser()
+
+        val series = seriesRepository.save(Series(null, "test", "someone"))
+        subscriptionRepository.save(SeriesSubscription(getUser().id, series.id!!))
+
+        issueRepository.save(unsavedIssue(series.id!!))
+
+        val subscribedEmptySeries = seriesRepository.save(unsavedSeries.copy(title = "subscribed, but empty"))
+        subscriptionRepository.save(SeriesSubscription(getUser().id, subscribedEmptySeries.id!!))
+
+        seriesRepository.save(unsavedSeries.copy(title = "another title"))
+
+        restClient.get()
+            .uri("/series/subscribed?unreadOnly=true")
+            .headers { headers -> headers.addAll(authHeaders()) }
+            .exchangeSuccessfully()
+            .expectBody<SeriesCatalogueBatch>()
+            .value { value ->
+                assertThat(value).isNotNull
+
+                assertThat(value?.next).isNull()
+
+                assertThat(value?.items).hasSize(1)
+
+                val actualSeries = value?.items?.first()
+                assertThat(actualSeries?.id).isEqualTo(series.id)
+
+                val year = Calendar.getInstance().get(Calendar.YEAR)
+                assertThat(actualSeries?.title).isEqualTo("${series.title} ($year)")
+                assertThat(actualSeries?.subscribed).isEqualTo(true)
+            }
+    }
+
+    @Test
+    fun `find subscribed unread series but everything read`() {
+        createUser()
+
+        val series = seriesRepository.save(Series(null, "test", "someone"))
+        subscriptionRepository.save(SeriesSubscription(getUser().id, series.id!!))
+
+        val issue = issueRepository.save(unsavedIssue(series.id!!))
+        readingProgressRepository.save(ReadingProgress(getUser().id, issue.id!!, issue.pagesCount - 1, System.currentTimeMillis()))
+
+        restClient.get()
+            .uri("/series/subscribed?unreadOnly=true")
+            .headers { headers -> headers.addAll(authHeaders()) }
+            .exchangeSuccessfully()
+            .expectBody<SeriesCatalogueBatch>()
+            .value { value ->
+                assertThat(value?.items).isEmpty()
             }
     }
 

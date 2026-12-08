@@ -60,8 +60,9 @@ class SeriesPublicController(
     fun getSubscribed(
         @RequestParam("cursor", required = false) cursor: String? = null,
         @RequestParam("limit", required = false) limit: Int = 20,
+        @RequestParam("unreadOnly", required = false) unreadOnly: Boolean = false
     ): SeriesCatalogueBatch {
-        return seriesService.getSubscribed(cursor, limit)
+        return seriesService.getSubscribed(cursor, limit, unreadOnly)
     }
 
     @GetMapping("/{id}")

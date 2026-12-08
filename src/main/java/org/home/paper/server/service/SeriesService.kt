@@ -30,5 +30,5 @@ interface SeriesService {
 
     fun getNew(cursor: String?, limit: Int): SeriesCatalogueBatch
 
-    fun getSubscribed(cursor: String?, limit: Int): SeriesCatalogueBatch
+    fun getSubscribed(cursor: String?, limit: Int, unreadOnly: Boolean): SeriesCatalogueBatch
 }
